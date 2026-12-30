@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Now Playing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 12px;
+      position: relative;
+    }
+
+    .fullscreen-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 999;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(14, 14, 18, 0.78);
+      color: rgba(255, 255, 255, 0.78);
+      font-family: "Inter", sans-serif;
+      font-size: 9.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .fullscreen-btn svg {
+      width: 11px;
+      height: 11px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .ambient-glow {
+      position: absolute;
+      width: min(140vw, 760px);
+      height: min(140vw, 760px);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0) 70%);
+      filter: blur(36px);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .stage {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 760px;
+      gap: 20px;
+    }
+
+    /* Realistic outer edge bevel + metallic rim (extra-large CD) */
+    .cd-wrapper {
+      position: relative;
+      width: min(136vw, 720px);
+      height: min(136vw, 720px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      padding: 3px;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(180, 190, 205, 0.18) 22%,
+        rgba(20, 22, 26, 0.95) 50%,
+        rgba(210, 225, 245, 0.28) 78%,
+        rgba(255, 255, 255, 0.45) 100%
+      );
+      box-shadow:
+        0 30px 75px rgba(0, 0, 0, 0.95),
+        0 0 0 1px rgba(255, 255, 255, 0.14),
+        inset 0 0 2px rgba(255, 255, 255, 0.35);
+      touch-action: none;
+      cursor: grab;
+    }
+
+    .cd-wrapper:active {
+      cursor: grabbing;
+    }
+
+    .cd-disc {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background:
+        conic-gradient(
+          from 0deg,
+          #161616 0deg,
+          #2c2c2c 28deg,
+          #5e81ac 48deg,
+          #a3be8c 62deg,
+          #d08770 76deg,
+          #242424 105deg,
+          #121212 180deg,
+          #2a2a2a 212deg,
+          #b48ead 230deg,
+          #88c0d0 248deg,
+          #ebcb8b 264deg,
+          #242424 295deg,
+          #161616 360deg
+        );
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.12),
+        inset 0 0 28px rgba(0, 0, 0, 0.88);
+      will-change: transform;
+    }
+
+    /* Fine circular groove sheen + outer polycarbonate lip */
+    .cd-disc::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: repeating-radial-gradient(
+        circle at center,
+        rgba(255, 255, 255, 0.035) 0px,
+        rgba(255, 255, 255, 0.035) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      box-shadow: inset 0 0 0 6px rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+    }
+
+    .cd-gloss {
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.18) 0%,
+        rgba(255, 255, 255, 0.0) 38%,
+        rgba(255, 255, 255, 0.0) 62%,
+        rgba(255, 255, 255, 0.13) 100%
+      );
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .cover-ring {
+      position: relative;
+      width: 50%;
+      height: 50%;
+      border-radius: 50%;
+      padding: 4px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(20, 20, 20, 0.9));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.85);
+    }
+
+    .album-cover {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      background-color: #111111;
+      transition: opacity 0.5s ease;
+      pointer-events: none;
+    }
+
+    .center-hole {
+      position: absolute;
+      width: 11%;
+      height: 11%;
+      border-radius: 50%;
+      background-color: #000000;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.95);
+      z-index: 3;
+    }
+
+    .track-info {
+      text-align: center;
+      width: 100%;
+      padding: 0 12px;
+    }
+
+    .track-title {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(34px, 8vw, 50px);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: #f5f5f7;
+      line-height: 1.12;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+
+    .track-artist {
+      font-family: "Inter", sans-serif;
+      font-size: clamp(12px, 2.9vw, 15px);
+      font-weight: 300;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.56);
+    }
+  </style>
+</head>
+<body>
+  <button class="fullscreen-btn" id="fullscreenBtn" type="button" aria-label="Toggle Full Screen">
+    <svg viewBox="0 0 24 24">
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+      <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </svg>
+    <span id="fullscreenLabel">Full Screen</span>
+  </button>
+
+  <div class="ambient-glow"></div>
+
+  <main class="stage">
+    <div class="cd-wrapper" id="cdWrapper">
+      <div class="cd-disc" id="cdDisc">
+        <div class="cover-ring">
+          <img
+            id="coverImg"
+            class="album-cover"
+            alt="Album Cover"
+            src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23121212'/%3E%3C/svg%3E"
+          />
+        </div>
+        <div class="center-hole"></div>
+      </div>
+      <div class="cd-gloss"></div>
+    </div>
+
+    <div class="track-info">
+      <div class="track-title" id="titleText">Ready</div>
+      <div class="track-artist" id="artistText">Awaiting Playback</div>
+    </div>
+  </main>
+
+  <script>
+    const USERNAME = "Namishbansall";
+    const FALLBACK_COVER =
+      "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Crect width='400' height='400' fill='%23121212'/%3E%3C/svg%3E";
+
+    const cdWrapper = document.getElementById("cdWrapper");
+    const cdDisc = document.getElementById("cdDisc");
+    const titleText = document.getElementById("titleText");
+    const artistText = document.getElementById("artistText");
+    const coverImg = document.getElementById("coverImg");
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const fullscreenLabel = document.getElementById("fullscreenLabel");
+
+    let lastTrackKey = "";
+    let isTrackPlaying = false;
+
+    // Smooth angle & physics state (degrees and deg/ms)
+    let angle = 0;
+    let angularVelocity = 0;
+    let isDragging = false;
+    let prevPointerAngle = 0;
+    let lastFrameTime = performance.now();
+
+    const AUTO_SPIN_DEG_PER_SEC = 36; // 1 full turn every 10 seconds
+
+    function getPointerAngle(clientX, clientY) {
+      const rect = cdWrapper.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
+    }
+
+    function normalizeDelta(delta) {
+      while (delta > 180) delta -= 360;
+      while (delta < -180) delta += 360;
+      return delta;
+    }
+
+    cdWrapper.addEventListener("pointerdown", (e) => {
+      isDragging = true;
+      angularVelocity = 0;
+      prevPointerAngle = getPointerAngle(e.clientX, e.clientY);
+      cdWrapper.setPointerCapture(e.pointerId);
+    });
+
+    cdWrapper.addEventListener("pointermove", (e) => {
+      if (!isDragging) return;
+      const currentAngle = getPointerAngle(e.clientX, e.clientY);
+      const delta = normalizeDelta(currentAngle - prevPointerAngle);
+      angle += delta;
+      angularVelocity = delta * 4; // flick momentum
+      prevPointerAngle = currentAngle;
+      cdDisc.style.transform = `rotate(${angle}deg)`;
+    });
+
+    function stopDrag(e) {
+      if (!isDragging) return;
+      isDragging = false;
+      if (e && cdWrapper.hasPointerCapture && cdWrapper.hasPointerCapture(e.pointerId)) {
+        cdWrapper.releasePointerCapture(e.pointerId);
+      }
+    }
+
+    cdWrapper.addEventListener("pointerup", stopDrag);
+    cdWrapper.addEventListener("pointercancel", stopDrag);
+
+    function animateDisc(now) {
+      const dtSec = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+
+      if (!isDragging) {
+        if (Math.abs(angularVelocity) > 0.2) {
+          angle += angularVelocity * dtSec * 12;
+          angularVelocity *= Math.pow(0.08, dtSec); // smooth natural slowdown
+        } else {
+          angularVelocity = 0;
+          if (isTrackPlaying) {
+            angle += AUTO_SPIN_DEG_PER_SEC * dtSec;
+          }
+        }
+        cdDisc.style.transform = `rotate(${angle}deg)`;
+      }
+
+      requestAnimationFrame(animateDisc);
+    }
+
+    requestAnimationFrame(animateDisc);
+
+    function syncFullscreenLabel() {
+      const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      fullscreenLabel.textContent = isFull ? "Exit Full Screen" : "Full Screen";
+    }
+
+    fullscreenBtn.addEventListener("click", async () => {
+      try {
+        const isFull = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (!isFull) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) {
+            await el.requestFullscreen();
+          } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      } catch (_) {}
+      syncFullscreenLabel();
+    });
+
+    document.addEventListener("fullscreenchange", syncFullscreenLabel);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenLabel);
+
+    async function fetchITunesCover(title, artist) {
+      try {
+        const query = encodeURIComponent(`${title} ${artist}`);
+        const res = await fetch(`https://itunes.apple.com/search?term=${query}&entity=song&limit=1`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const art = data?.results?.[0]?.artworkUrl100;
+        if (art) {
+          return art.replace("100x100bb", "600x600bb");
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function verifyImage(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = url;
+      });
+    }
+
+    async function resolveCoverArt(listen, title, artist) {
+      const meta = listen?.track_metadata || {};
+      const additional = meta.additional_info || {};
+      const caaId = additional.caa_release_mbid || meta.release_mbid;
+
+      if (caaId) {
+        const caaUrl = `https://coverartarchive.org/release/${caaId}/front-500`;
+        const ok = await verifyImage(caaUrl);
+        if (ok) return caaUrl;
+      }
+
+      const itunesUrl = await fetchITunesCover(title, artist);
+      if (itunesUrl) return itunesUrl;
+
+      return FALLBACK_COVER;
+    }
+
+    async function updateNowPlaying() {
+      try {
+        const url = `https://api.listenbrainz.org/1/user/${encodeURIComponent(USERNAME)}/playing-now`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          return;
+        }
+        const data = await res.json();
+
+        const listens = data?.payload?.listens || [];
+        const hasPlayingNow = Boolean(data?.payload?.playing_now === true && listens.length > 0);
+
+        if (!hasPlayingNow) {
+          isTrackPlaying = false;
+          return;
+        }
+
+        const current = listens[0];
+        const meta = current.track_metadata || {};
+        const title = meta.track_name || "Unknown Track";
+        const artist = meta.artist_name || "Unknown Artist";
+        const trackKey = `${title}__${artist}`;
+
+        isTrackPlaying = true;
+
+        if (trackKey !== lastTrackKey) {
+          lastTrackKey = trackKey;
+          titleText.textContent = title;
+          artistText.textContent = artist;
+
+          const newCover = await resolveCoverArt(current, title, artist);
+          coverImg.src = newCover;
+        }
+      } catch (_) {
+        // Ignore network errors to keep display steady
+      }
+    }
+
+    updateNowPlaying();
+    setInterval(updateNowPlaying, 4000);
+  </script>
+</body>
+</html>
